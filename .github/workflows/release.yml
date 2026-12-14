@@ -1,0 +1,73 @@
+# Builds a universal (Apple Silicon + Intel) Avro Keyboard.app.
+#
+# - Every push / pull request to master: build and upload the app as a
+#   workflow artifact (Actions tab → run → Artifacts).
+# - Pushing a tag like v1.6.0: also create a GitHub Release with
+#   "Avro Keyboard.tar.gz" attached.
+#
+# The app is ad-hoc signed, not notarized. See README "Installation" for the
+# one-time quarantine step users need after downloading.
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # macos-latest is routed to the hosted macOS image with the most capacity;
+    # a pinned label (macos-15) sat unassigned due to runner capacity limits.
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          swiftc --version
+          xcrun --show-sdk-path
+
+      - name: Build universal app
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            export APP_VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          ./scripts/build.sh
+
+      - name: Check architectures
+        run: |
+          BIN="build/Avro Keyboard.app/Contents/MacOS/Avro Keyboard"
+          lipo -info "$BIN"
+          for arch in arm64 x86_64; do
+            lipo "$BIN" -verify_arch "$arch" || { echo "missing $arch slice"; exit 1; }
+          done
+
+      - name: Package
+        run: |
+          cd build
+          tar -czf "Avro Keyboard.tar.gz" "Avro Keyboard.app"
+          shasum -a 256 "Avro Keyboard.tar.gz" | tee "Avro Keyboard.tar.gz.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Avro-Keyboard-universal
+          path: |
+            build/Avro Keyboard.tar.gz
+            build/Avro Keyboard.tar.gz.sha256
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "build/Avro Keyboard.tar.gz" \
+            "build/Avro Keyboard.tar.gz.sha256" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes

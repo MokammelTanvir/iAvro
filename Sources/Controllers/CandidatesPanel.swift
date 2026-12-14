@@ -67,7 +67,10 @@ final class CandidatesPanel {
         useCustomPanel ? panel.isVisible : (imkCandidates?.isVisible() ?? false)
     }
 
-    var panelType: Int { UserDefaults.standard.integer(for: .candidatePanelType) }
+    /// The IMK panel type the current `imkCandidates` was created with.
+    /// Compare it with the `CandidatePanelType` default to see whether the
+    /// user changed the orientation and the panel needs `reallocate()`.
+    private(set) var panelType: Int
 
     var selectedCandidate: String? {
         guard useCustomPanel else { return nil }
@@ -85,6 +88,7 @@ final class CandidatesPanel {
 
         // Set up IMK backend
         let panelType = UserDefaults.standard.integer(for: .candidatePanelType)
+        self.panelType = panelType
         imkCandidates = IMKCandidates(
             server: server,
             panelType: IMKCandidatePanelType(panelType)
@@ -124,6 +128,8 @@ final class CandidatesPanel {
     func reallocate() {
         guard !useCustomPanel else { return }
         let panelType = UserDefaults.standard.integer(for: .candidatePanelType)
+        imkCandidates?.hide()
+        self.panelType = panelType
         imkCandidates = IMKCandidates(
             server: server,
             panelType: IMKCandidatePanelType(panelType)
@@ -138,9 +144,10 @@ final class CandidatesPanel {
 
     func updateCandidates(_ candidates: [String]) {
         viewModel.candidates = candidates
-        if viewModel.selectedIndex >= candidates.count {
-            viewModel.selectedIndex = 0
-        }
+        // Each keystroke builds a new list, so the highlight starts at the
+        // first entry; the controller then moves it to the remembered choice
+        // via selectCandidate(at:) if there is one.
+        viewModel.selectedIndex = 0
     }
 
     // MARK: - IMK Backend Methods

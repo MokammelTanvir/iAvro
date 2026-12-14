@@ -1,6 +1,11 @@
 #!/bin/bash
-# Build Avro Keyboard.app for Apple Silicon (arm64) using Command Line Tools.
+# Build Avro Keyboard.app using Command Line Tools (Xcode not required).
 # Usage: ./scripts/build.sh [--install]
+#
+# By default this builds a universal binary that runs natively on every
+# Apple Silicon Mac (M1 and later) and on Intel Macs.
+#   ARCHS="arm64" ./scripts/build.sh      # Apple Silicon only (faster build)
+#   APP_VERSION=1.6 ./scripts/build.sh    # set CFBundleShortVersionString
 
 set -euo pipefail
 
@@ -16,6 +21,8 @@ INSTALL_DIR="${HOME}/Library/Input Methods"
 SDK="$(xcrun --show-sdk-path)"
 MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 BUNDLE_ID="com.omicronlab.inputmethod.AvroKeyboard"
+ARCHS="${ARCHS:-arm64 x86_64}"
+APP_VERSION="${APP_VERSION:-1.5}"
 
 echo "==> Cleaning ${BUILD_DIR}"
 rm -rf "${BUILD_DIR}"
@@ -23,19 +30,30 @@ mkdir -p "${MACOS_DIR}" "${RESOURCES}"
 
 PLUGIN_PATH="$(dirname "$(xcrun --find swiftc)")/../lib/swift/host/plugins"
 
-echo "==> Compiling Swift sources (arm64)"
-# shellcheck disable=SC2046
-swiftc \
-  -sdk "${SDK}" \
-  -target "arm64-apple-macosx${MACOSX_DEPLOYMENT_TARGET}" \
-  -O \
-  -plugin-path "${PLUGIN_PATH}" \
-  -framework Cocoa \
-  -framework InputMethodKit \
-  -framework SwiftUI \
-  -lsqlite3 \
-  -o "${MACOS_DIR}/${APP_NAME}" \
-  $(find "${ROOT}/Sources" -name '*.swift' | sort)
+SOURCES=()
+while IFS= read -r f; do SOURCES+=("$f"); done < <(find "${ROOT}/Sources" -name '*.swift' | sort)
+
+SLICES=()
+for ARCH in ${ARCHS}; do
+  echo "==> Compiling Swift sources (${ARCH})"
+  SLICE="${BUILD_DIR}/${APP_NAME}-${ARCH}"
+  swiftc \
+    -sdk "${SDK}" \
+    -target "${ARCH}-apple-macosx${MACOSX_DEPLOYMENT_TARGET}" \
+    -O \
+    -plugin-path "${PLUGIN_PATH}" \
+    -framework Cocoa \
+    -framework InputMethodKit \
+    -framework SwiftUI \
+    -lsqlite3 \
+    -o "${SLICE}" \
+    "${SOURCES[@]}"
+  SLICES+=("${SLICE}")
+done
+
+echo "==> Linking executable (${ARCHS})"
+lipo -create "${SLICES[@]}" -output "${MACOS_DIR}/${APP_NAME}"
+rm -f "${SLICES[@]}"
 
 echo "==> Writing Info.plist"
 cat > "${CONTENTS}/Info.plist" <<EOF
@@ -56,7 +74,7 @@ cat > "${CONTENTS}/Info.plist" <<EOF
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5</string>
+	<string>${APP_VERSION}</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>CFBundleIconFile</key>
