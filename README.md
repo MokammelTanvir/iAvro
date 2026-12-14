@@ -13,7 +13,7 @@ Compatibility
 Installation
 ------------
 
-1. Download `Avro Keyboard.tar.gz` from the [Releases section](https://github.com/torifat/iAvro/releases)
+1. Download `Avro-Keyboard.tar.gz` from the [Releases section](https://github.com/torifat/iAvro/releases)
 2. Double-click it to extract `Avro Keyboard.app`
 3. In Finder press `⌘⇧G`, paste `~/Library/Input Methods/` and press Return
 4. Move `Avro Keyboard.app` into that folder
