@@ -29,7 +29,7 @@ struct GeneralTab: View {
                             .padding(.vertical, 1.5)
                             .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 3))
 
-                        Text("If you encounter any issues, please [report them](https://github.com/torifat/iAvro/issues).")
+                        Text("If you encounter any issues, please [report them](https://github.com/MokammelTanvir/iAvro/issues).")
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
