@@ -21,7 +21,10 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    # macos-latest is routed to the hosted macOS image with the most capacity;
+    # a pinned label (macos-15) sat unassigned due to runner capacity limits.
+    runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
